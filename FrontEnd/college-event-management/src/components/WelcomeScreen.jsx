@@ -25,14 +25,12 @@ function WelcomeScreen({ onEnter }) {
           <div className="welcome-orbit welcome-orbit-one" />
           <div className="welcome-orbit welcome-orbit-two" />
 
-          <div className="welcome-cube">
-            <div className="cube-face cube-front">C</div>
-            <div className="cube-face cube-back">E</div>
-            <div className="cube-face cube-right">M</div>
-            <div className="cube-face cube-left">✦</div>
-            <div className="cube-face cube-top">✧</div>
-            <div className="cube-face cube-bottom">C</div>
-          </div>
+          <img
+  src="/college-logo.webp"
+  alt="Maa Pateshwari Devi Rajkiya Engineering College, Gonda"
+  className="welcome-college-logo"
+/>
+
         </div>
 
         <p className="welcome-eyebrow">
