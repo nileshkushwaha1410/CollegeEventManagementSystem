@@ -9,6 +9,7 @@ const authRoutes = require("./routes/auth");
 const registrationRoutes = require("./routes/registrations");
 const adminRoutes = require("./routes/admin");
 const feedbackRoutes = require("./routes/feedback");
+const chatbotRoutes = require("./routes/chatbot");
 
 
 const app = express();
@@ -27,7 +28,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/registrations", registrationRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/feedback", feedbackRoutes);
-
+app.use("/api/chatbot", chatbotRoutes);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({

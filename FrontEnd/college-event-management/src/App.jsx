@@ -25,6 +25,7 @@ import AdminRegistrations from "./pages/AdminRegistrations";
 import { EventProvider } from "./context/EventContext";
 
 import { useState } from "react";
+import Chatbot from "./components/Chatbot";
 import WelcomeScreen from "./components/WelcomeScreen";
 import AdminCollegeApprovals from "./pages/AdminCollegeApprovals";
 
@@ -174,7 +175,10 @@ function App() {
   }
 />
 
-        </Routes>
+               </Routes>
+
+        <Chatbot />
+
       </EventProvider>
     </BrowserRouter>
   );
