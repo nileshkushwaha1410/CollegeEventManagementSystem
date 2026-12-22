@@ -1,9 +1,8 @@
 
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useEvents } from "../context/EventContext";
 import { exportCsv } from "../utils/exportCsv";
-import { useEffect, useState } from "react";
 
 function readStorage(key) {
   try {
@@ -18,6 +17,7 @@ function AdminAnalytics() {
   const { events } = useEvents();
   const [registrations, setRegistrations] = useState([]);
 const [attendance, setAttendance] = useState([]);
+const [feedback, setFeedback] = useState([]);
 const [analyticsLoading, setAnalyticsLoading] = useState(true);
 const [analyticsError, setAnalyticsError] = useState("");
 
@@ -49,18 +49,27 @@ const [analyticsError, setAnalyticsError] = useState("");
         Authorization: `Bearer ${token}`,
       };
 
-      const [registrationResponse, attendanceResponse] =
-        await Promise.all([
-          fetch(`${API_URL}/admin/all`, { headers }),
-          fetch(`${API_URL}/admin/attendance`, { headers }),
-        ]);
+      const [registrationResponse, attendanceResponse, feedbackResponse] =
+  await Promise.all([
+    fetch(`${API_URL}/admin/all`, { headers }),
+    fetch(`${API_URL}/admin/attendance`, { headers }),
+    fetch(
+      "https://college-event-management-system-api.onrender.com/api/feedback/admin/all",
+      { headers }
+    ),
+  ]);
 
-      if (!registrationResponse.ok || !attendanceResponse.ok) {
+           if (
+        !registrationResponse.ok ||
+        !attendanceResponse.ok ||
+        !feedbackResponse.ok
+      ) {
         throw new Error("Unable to load analytics data from the server.");
       }
 
       const registrationData = await registrationResponse.json();
       const attendanceData = await attendanceResponse.json();
+      const feedbackData = await feedbackResponse.json();
 
       setRegistrations(
         Array.isArray(registrationData) ? registrationData : []
@@ -71,6 +80,11 @@ const [analyticsError, setAnalyticsError] = useState("");
           ? attendanceData.records
           : []
       );
+
+      setFeedback(
+  Array.isArray(feedbackData) ? feedbackData : []
+);
+
     } catch (error) {
       console.error("Analytics loading error:", error);
       setAnalyticsError(error.message);
@@ -158,17 +172,7 @@ const eventReports = events.map((event) => {
 });
 
   // Read saved event feedback without changing existing analytics.
-  const feedback = useMemo(() => {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem("eventFeedback") || "[]"
-      );
-      return Array.isArray(saved) ? saved : [];
-    } catch {
-      return [];
-    }
-  }, []);
-
+  
   const averageFeedbackRating =
     feedback.length > 0
       ? feedback.reduce(
@@ -177,26 +181,34 @@ const eventReports = events.map((event) => {
         ) / feedback.length
       : null;
 
-  const feedbackEventReports = events.map((event) => {
-    const eventFeedback = feedback.filter(
-      (item) => String(item.eventId) === String(event.id)
-    );
+      const feedbackEventReports = events.map((event) => {
+  const eventFeedback = feedback.filter(
+    (item) => {
+      const feedbackEventId =
+        item.event?._id ||
+        item.event?.id ||
+        item.eventId;
 
-    const average =
-      eventFeedback.length > 0
-        ? eventFeedback.reduce(
-            (total, item) => total + Number(item.rating || 0),
-            0
-          ) / eventFeedback.length
-        : null;
+      return String(feedbackEventId) === String(event.id);
+    }
+  );
 
-    return {
-      id: event.id,
-      title: event.title,
-      feedbackCount: eventFeedback.length,
-      averageRating: average,
-    };
-  });
+  const average =
+    eventFeedback.length > 0
+      ? eventFeedback.reduce(
+          (total, item) => total + Number(item.rating || 0),
+          0
+        ) / eventFeedback.length
+      : null;
+
+  return {
+    id: event.id,
+    title: event.title,
+    feedbackCount: eventFeedback.length,
+    averageRating: average,
+  };
+});
+
 
   const highestRatedEvent = [...feedbackEventReports]
     .filter((event) => event.averageRating !== null)
