@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 
-const API_URL = "http://localhost:5000/api/registrations/admin/all";
+const API_URL =
+  "https://college-event-management-system-api.onrender.com/api/registrations/admin/all";
 
 function formatDate(value) {
   if (!value) return "Not available";

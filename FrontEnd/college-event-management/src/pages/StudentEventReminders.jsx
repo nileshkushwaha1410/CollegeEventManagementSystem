@@ -1,4 +1,5 @@
 
+import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useEvents } from "../context/EventContext";
 import "./StudentEventReminders.css";
@@ -50,55 +51,7 @@ function getDayNumber(date) {
   );
 }
 
-function getRegisteredEventIds(currentUser) {
-  const registeredIds = new Set();
 
-  try {
-    const records = JSON.parse(
-      localStorage.getItem("eventRegistrations") || "[]"
-    );
-
-    if (!Array.isArray(records)) {
-      return registeredIds;
-    }
-
-    records.forEach((record) => {
-      // Support the older format containing event IDs.
-      if (typeof record === "string" || typeof record === "number") {
-        registeredIds.add(String(record));
-        return;
-      }
-
-      if (!record || typeof record !== "object") {
-        return;
-      }
-
-      // Newer registration records belong to a specific student.
-      const sameStudentId =
-        currentUser.id != null &&
-        record.studentId != null &&
-        String(record.studentId) === String(currentUser.id);
-
-      const sameStudentEmail =
-        currentUser.email &&
-        record.studentEmail &&
-        String(record.studentEmail).toLowerCase() ===
-          String(currentUser.email).toLowerCase();
-
-      if (sameStudentId || sameStudentEmail) {
-        const eventId = record.eventId ?? record.event?.id;
-
-        if (eventId != null) {
-          registeredIds.add(String(eventId));
-        }
-      }
-    });
-  } catch (error) {
-    console.error("Could not load event registrations:", error);
-  }
-
-  return registeredIds;
-}
 
 function StudentEventReminders() {
   const { events } = useEvents();
@@ -113,6 +66,56 @@ function StudentEventReminders() {
     currentUser = null;
   }
 
+  const [registrationRecords, setRegistrationRecords] = useState([]);
+
+useEffect(() => {
+  let cancelled = false;
+
+  async function loadRegistrations() {
+    const token = localStorage.getItem("authToken");
+
+    if (!currentUser || currentUser.role !== "student" || !token) {
+      setRegistrationRecords([]);
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        "https://college-event-management-system-api.onrender.com/api/registrations/my",
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not load registrations.");
+      }
+
+      if (!cancelled && Array.isArray(data)) {
+        setRegistrationRecords(
+          data.filter((record) => record.status === "registered")
+        );
+      }
+    } catch (error) {
+      console.error("Failed to load event reminders:", error);
+
+      if (!cancelled) {
+        setRegistrationRecords([]);
+      }
+    }
+  }
+
+  loadRegistrations();
+
+  return () => {
+    cancelled = true;
+  };
+}, [currentUser?.id, currentUser?.role]);
+
   if (!currentUser) {
     return <Navigate to="/login" replace />;
   }
@@ -121,34 +124,44 @@ function StudentEventReminders() {
     return <Navigate to="/admin-dashboard" replace />;
   }
 
-  const registeredIds = getRegisteredEventIds(currentUser);
-  const today = new Date();
-  const todayNumber = getDayNumber(today);
-  const eventList = Array.isArray(events) ? events : [];
+const today = new Date();
+const todayNumber = getDayNumber(today);
+const eventList = Array.isArray(events) ? events : [];
 
-  const reminders = eventList
-    .filter((event) => registeredIds.has(String(event.id)))
-    .map((event) => {
-      const eventDate = parseEventDate(event.date);
+const reminders = registrationRecords
+  .map((record) => {
+    const registeredEvent =
+      record.event && typeof record.event === "object"
+        ? record.event
+        : null;
 
-      if (!eventDate) {
-        return null;
-      }
+    if (!registeredEvent) return null;
 
-      const daysLeft = getDayNumber(eventDate) - todayNumber;
+    const eventId = registeredEvent._id || registeredEvent.id;
 
-      if (daysLeft < 0) {
-        return null;
-      }
+    const event =
+      eventList.find(
+        (item) => String(item.id) === String(eventId)
+      ) || registeredEvent;
 
-      return {
-        ...event,
-        reminderDate: eventDate,
-        daysLeft,
-      };
-    })
-    .filter(Boolean)
-    .sort((a, b) => a.daysLeft - b.daysLeft);
+    const eventDate = parseEventDate(event.date);
+
+    if (!eventDate) return null;
+
+    const daysLeft = getDayNumber(eventDate) - todayNumber;
+
+    if (daysLeft < 0) return null;
+
+    return {
+      ...event,
+      id: event._id || event.id,
+      reminderDate: eventDate,
+      daysLeft,
+    };
+  })
+  .filter(Boolean)
+  .sort((a, b) => a.daysLeft - b.daysLeft);
+  
 
   function getReminderLabel(daysLeft) {
     if (daysLeft === 0) return "Happening Today";

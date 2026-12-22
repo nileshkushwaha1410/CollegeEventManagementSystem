@@ -60,30 +60,14 @@ function App() {
             }
           />
 
-          {/* Admin dashboard */}
-          <Route
-            path="/admin-dashboard"
-            element={
-              <ProtectedRoute>
-                <AdminDashboard />
-              </ProtectedRoute>
-            }
-          />
-
-           <Route
+         <Route
   path="/admin-college-approvals"
-  element={<AdminCollegeApprovals />}
+  element={
+    <ProtectedRoute requiredRole="admin">
+      <AdminCollegeApprovals />
+    </ProtectedRoute>
+  }
 />
-
-          {/* Student dashboard */}
-          <Route
-            path="/student-dashboard"
-            element={
-              <ProtectedRoute>
-                <StudentDashboard />
-              </ProtectedRoute>
-            }
-          />
           
 <Route
   path="/admin-dashboard"
@@ -183,7 +167,11 @@ function App() {
 
 <Route
   path="/admin-registrations"
-  element={<AdminRegistrations />}
+  element={
+    <ProtectedRoute requiredRole="admin">
+      <AdminRegistrations />
+    </ProtectedRoute>
+  }
 />
 
         </Routes>

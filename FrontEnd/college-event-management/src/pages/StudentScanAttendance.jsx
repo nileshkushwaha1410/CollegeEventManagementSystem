@@ -2,11 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
-import { useEvents } from "../context/EventContext";
+
 
 
 function StudentScanAttendance() {
-  const { events } = useEvents();
 
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
@@ -64,13 +63,7 @@ function StudentScanAttendance() {
             setIsScanning(false);
 
           
-            if (!event) {
-              setMessage(
-                "This event was not found. Please ask the admin to check the QR code."
-              );
-              setMessageType("error");
-              return;
-            }
+            
 
             
 const authToken = localStorage.getItem("authToken");
@@ -83,8 +76,8 @@ if (!authToken) {
 
 try {
   const response = await fetch(
-    "http://localhost:5000/api/registrations/attendance/scan",
-    {
+  "https://college-event-management-system-api.onrender.com/api/registrations/attendance/scan",
+  {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

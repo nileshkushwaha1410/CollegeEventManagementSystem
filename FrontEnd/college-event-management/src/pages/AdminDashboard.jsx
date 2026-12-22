@@ -84,9 +84,7 @@ useEffect(() => {
     }
 
     try {
-      const response = await fetch(
-        "http://localhost:5000/api/registrations/admin/all",
-        {
+      const response = await fetch("https://college-event-management-system-api.onrender.com/api/registrations/admin/all", {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -165,7 +163,8 @@ const filteredEvents = events.filter((event) => {
   const matchesSearch = [
     event.title,
     event.category,
-    event.venue,
+    event.location,
+event.venue,
     event.description,
   ].some((value) =>
     String(value || "").toLowerCase().includes(search)
@@ -192,9 +191,10 @@ const filteredEvents = events.filter((event) => {
   }
 
   function handleLogout() {
-    localStorage.removeItem("currentUser");
-    window.location.href = "/login";
-  }
+  localStorage.removeItem("currentUser");
+  localStorage.removeItem("authToken");
+  window.location.href = "/login";
+}
 
   function handleCreateEvent(e) {
     e.preventDefault();
@@ -228,7 +228,7 @@ const filteredEvents = events.filter((event) => {
       title: event.title || "",
       category: event.category || "Technical",
       date: toDateInputValue(event.date),
-      venue: event.venue || "",
+      venue: event.location || event.venue || "",
       description: event.description || "",
     });
 
@@ -483,7 +483,7 @@ const filteredEvents = events.filter((event) => {
                   </h3>
                   <p>Category: {event.category}</p>
                   <p>Date: {formatEventDate(event.date)}</p>
-                  <p>Venue: {event.venue}</p>
+                 <p>Venue: {event.location || event.venue || "Venue not available"}</p>
                   <p>{event.description}</p>
                 </div>
 
@@ -522,10 +522,11 @@ const filteredEvents = events.filter((event) => {
   {" · "}
   <Link to="/admin-attendance">QR Attendance</Link>
   {" · "}
-  <Link to="/admin-analytics" className="login-button">
-    Analytics &amp; Reports
-  </Link>
-<Link to="/admin-feedback" className="login-button">
+  <Link to="/admin-analytics">
+  Analytics &amp; Reports
+</Link>
+{" · "}
+<Link to="/admin-feedback">
   Event Feedback Report
 </Link>
 

@@ -42,15 +42,15 @@ useEffect(() => {
     setQrLoading(true);
 
     try {
-      const response = await fetch(
-        `http://localhost:5000/api/registrations/qr/${selectedEventId}`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${authToken}`,
-          },
-        }
-      );
+     const response = await fetch(
+  `https://college-event-management-system-api.onrender.com/api/registrations/qr/${selectedEventId}`,
+  {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${authToken}`,
+    },
+  }
+);
 
       const data = await response.json();
 
@@ -85,13 +85,13 @@ useEffect(() => {
       const token = localStorage.getItem("authToken");
 
       const response = await fetch(
-        "http://localhost:5000/api/registrations/admin/attendance",
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+  "https://college-event-management-system-api.onrender.com/api/registrations/admin/attendance",
+  {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  }
+);
 
       const data = await response.json();
 

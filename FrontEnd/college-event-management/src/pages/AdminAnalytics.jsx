@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useEvents } from "../context/EventContext";
 import { exportCsv } from "../utils/exportCsv";
+import { useEffect, useState } from "react";
 
 function readStorage(key) {
   try {
@@ -15,6 +16,10 @@ function readStorage(key) {
 
 function AdminAnalytics() {
   const { events } = useEvents();
+  const [registrations, setRegistrations] = useState([]);
+const [attendance, setAttendance] = useState([]);
+const [analyticsLoading, setAnalyticsLoading] = useState(true);
+const [analyticsError, setAnalyticsError] = useState("");
 
   let currentUser = null;
 
@@ -26,96 +31,125 @@ function AdminAnalytics() {
     currentUser = null;
   }
 
-  const registrations = useMemo(
-    () => readStorage("eventRegistrations"),
-    []
-  );
+  useEffect(() => {
+  const fetchAnalyticsData = async () => {
+    try {
+      setAnalyticsLoading(true);
+      setAnalyticsError("");
 
-  const attendance = useMemo(
-    () => readStorage("eventAttendance"),
-    []
-  );
+      const token = localStorage.getItem("authToken");
+
+      if (!token) {
+        throw new Error("Admin authentication token not found. Please log in again.");
+      }
+
+      const API_URL = "https://college-event-management-system-api.onrender.com/api/registrations";
+
+      const headers = {
+        Authorization: `Bearer ${token}`,
+      };
+
+      const [registrationResponse, attendanceResponse] =
+        await Promise.all([
+          fetch(`${API_URL}/admin/all`, { headers }),
+          fetch(`${API_URL}/admin/attendance`, { headers }),
+        ]);
+
+      if (!registrationResponse.ok || !attendanceResponse.ok) {
+        throw new Error("Unable to load analytics data from the server.");
+      }
+
+      const registrationData = await registrationResponse.json();
+      const attendanceData = await attendanceResponse.json();
+
+      setRegistrations(
+        Array.isArray(registrationData) ? registrationData : []
+      );
+
+      setAttendance(
+        Array.isArray(attendanceData.records)
+          ? attendanceData.records
+          : []
+      );
+    } catch (error) {
+      console.error("Analytics loading error:", error);
+      setAnalyticsError(error.message);
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  };
+
+  fetchAnalyticsData();
+}, []);
 
   if (!currentUser || currentUser.role !== "admin") {
     return <Navigate to="/login" replace />;
   }
 
-  // Support student-specific registration records when available.
-  // A legacy string entry contains only an event ID, not a student.
-  const studentRegistrations = registrations.filter(
-    (item) =>
-      item &&
-      typeof item === "object" &&
-      item.eventId != null &&
-      (item.studentId != null || item.userId != null)
-  );
+// Use backend registration records from MongoDB.
+const activeRegistrations = registrations.filter(
+  (record) =>
+    record &&
+    (record.status === "registered" || record.status === "attended")
+);
 
-  const hasStudentRegistrationData = studentRegistrations.length > 0;
+const totalRegistrations = activeRegistrations.length;
 
-  const totalRegistrations = hasStudentRegistrationData
-    ? studentRegistrations.length
-    : registrations.length;
+const totalAttendance = attendance.length;
 
-  const totalAttendance = attendance.filter(
-    (record) =>
-      record &&
-      record.eventId != null &&
-      record.studentId != null
-  ).length;
-
-  const attendanceRate = hasStudentRegistrationData
+const attendanceRate =
+  totalRegistrations > 0
     ? Math.min(
         100,
         (totalAttendance / totalRegistrations) * 100
       )
     : null;
 
-  const categoryStats = Object.entries(
-    events.reduce((result, event) => {
-      const category = event.category || "Other";
-      result[category] = (result[category] || 0) + 1;
-      return result;
-    }, {})
-  )
-    .map(([category, count]) => ({ category, count }))
-    .sort((a, b) => b.count - a.count);
+// Category-wise event statistics.
+const categoryStats = Object.entries(
+  events.reduce((result, event) => {
+    const category = event.category || "Other";
+    result[category] = (result[category] || 0) + 1;
+    return result;
+  }, {})
+)
+  .map(([category, count]) => ({ category, count }))
+  .sort((a, b) => b.count - a.count);
 
-  const maxCategoryCount = Math.max(
-    1,
-    ...categoryStats.map((item) => item.count)
+const maxCategoryCount = Math.max(
+  1,
+  ...categoryStats.map((item) => item.count)
+);
+
+// Event-wise registration and attendance reports.
+const eventReports = events.map((event) => {
+  const eventId = String(event.id);
+
+  const eventRegistrations = activeRegistrations.filter(
+    (record) =>
+      String(record.event?._id || record.event) === eventId
   );
 
-    
-  const eventReports = events.map((event) => {
-    const eventRegistrations = hasStudentRegistrationData
-      ? studentRegistrations.filter(
-          (record) => String(record.eventId) === String(event.id)
-        ).length
-      : registrations.filter(
-          (id) => String(id) === String(event.id)
-        ).length;
+  const eventAttendance = attendance.filter(
+    (record) =>
+      String(record.event?._id || record.event) === eventId
+  );
 
-    const eventAttendance = attendance.filter(
-      (record) =>
-        String(record.eventId) === String(event.id) &&
-        record.studentId != null
-    );
+  const eventRate =
+    eventRegistrations.length > 0
+      ? Math.min(
+          100,
+          (eventAttendance.length / eventRegistrations.length) * 100
+        )
+      : null;
 
-    const eventRate =
-      hasStudentRegistrationData && eventRegistrations > 0
-        ? Math.min(
-            100,
-            (eventAttendance.length / eventRegistrations) * 100
-          )
-        : null;
-
-    return {
-      ...event,
-      registrationCount: eventRegistrations,
-      attendanceCount: eventAttendance.length,
-      attendanceRate: eventRate,
-    };
-  });
+  return {
+    ...event,
+    registrationCount: eventRegistrations.length,
+    attendanceCount: eventAttendance.length,
+    attendanceRate: eventRate,
+  };
+});
 
   // Read saved event feedback without changing existing analytics.
   const feedback = useMemo(() => {
@@ -167,45 +201,26 @@ function AdminAnalytics() {
       return b.feedbackCount - a.feedbackCount;
     })[0];
 
+  // Prepare backend registration records for CSV export.
+const registrationExportRows = registrations.map((record) => ({
+  eventId: record.event?._id || record.event || "",
+  eventTitle: record.event?.title || "Unknown event",
+  studentId: record.student?._id || "",
+  studentName: record.student?.name || "",
+  studentEmail: record.student?.email || "",
+  status: record.status || "",
+  registeredAt: record.registeredAt || "",
+}));
 
-    // Prepare registration records for CSV export.
-  const registrationExportRows = registrations.map((item) => {
-    // Older records may contain only an event ID.
-    if (typeof item !== "object" || item === null) {
-      const event = events.find(
-        (event) => String(event.id) === String(item)
-      );
-
-      return {
-        eventId: item,
-        eventTitle: event?.title || "Unknown event",
-        recordType: "Legacy event-ID entry",
-        studentId: "",
-        studentEmail: "",
-      };
-    }
-
-    const event = events.find(
-      (event) => String(event.id) === String(item.eventId)
-    );
-
-    return {
-      ...item,
-      eventTitle: event?.title || "Unknown event",
-    };
-  });
-
-  // Prepare attendance records for CSV export.
-  const attendanceExportRows = attendance.map((record) => {
-    const event = events.find(
-      (event) => String(event.id) === String(record.eventId)
-    );
-
-    return {
-      ...record,
-      eventTitle: event?.title || "Unknown event",
-    };
-  });
+// Prepare backend attendance records for CSV export.
+const attendanceExportRows = attendance.map((record) => ({
+  eventId: record.event?._id || record.event || "",
+  eventTitle: record.event?.title || "Unknown event",
+  studentId: record.student?._id || "",
+  studentName: record.student?.name || "",
+  studentEmail: record.student?.email || "",
+  status: record.status || "attended",
+}));
 
   return (
     <main className="dashboard-page">
@@ -225,6 +240,14 @@ function AdminAnalytics() {
           Back to Dashboard
         </Link>
       </header>
+
+     {analyticsLoading && (
+  <p>Loading analytics data from server...</p>
+)}
+
+{analyticsError && (
+  <p style={{ color: "red" }}>{analyticsError}</p>
+)}
 
       {/* Summary cards */}
       <section className="dashboard-stats">
@@ -457,9 +480,9 @@ function AdminAnalytics() {
         )}
 
         <p style={{ marginTop: "16px", fontSize: "14px" }}>
-          Note: Legacy registration entries identify events, not individual
-          students. Their counts cannot be used to calculate a reliable
-          student attendance rate.
+          Note: Registration and attendance statistics are fetched directly
+from the backend. Cancelled registrations are excluded from the
+active registration count.
         </p>
       </section>
 
