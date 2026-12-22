@@ -95,6 +95,12 @@ const activeRegistrations = registrations.filter(
 
 const totalRegistrations = activeRegistrations.length;
 
+const hasStudentRegistrationData = activeRegistrations.some(
+  (record) =>
+    record.student &&
+    typeof record.student === "object"
+);
+
 const totalAttendance = attendance.length;
 
 const attendanceRate =
